@@ -1,0 +1,936 @@
+\<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IJule</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0a;
+            color: #00ff41;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Matrix Rain Background */
+        #matrix-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.15;
+        }
+
+        /* Main Container */
+        .main-container {
+            position: relative;
+            z-index: 1;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ASCII Art Title */
+        .title-bar {
+            text-align: center;
+            padding: 15px;
+            color: #00ff41;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: pre;
+            line-height: 1.2;
+            border-bottom: 2px solid #00ff41;
+            text-shadow: 0 0 10px #00ff41;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #00aa33;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        /* Tool Grid */
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .tool-panel {
+            background: rgba(0, 20, 0, 0.9);
+            border: 1px solid #00ff41;
+            border-radius: 5px;
+            padding: 15px;
+            position: relative;
+        }
+
+        .tool-panel h3 {
+            color: #00ff41;
+            margin-bottom: 10px;
+            font-size: 14px;
+            border-bottom: 1px solid #005500;
+            padding-bottom: 5px;
+        }
+
+        .tool-panel input, .tool-panel textarea, .tool-panel select {
+            width: 100%;
+            background: #001100;
+            border: 1px solid #005500;
+            color: #00ff41;
+            padding: 8px;
+            margin: 5px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        .tool-panel button {
+            background: #003300;
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            margin: 3px;
+            transition: all 0.3s;
+        }
+
+        .tool-panel button:hover {
+            background: #00ff41;
+            color: #000;
+        }
+
+        .output-box {
+            background: #000;
+            border: 1px solid #005500;
+            padding: 10px;
+            margin-top: 10px;
+            min-height: 100px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 11px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .output-box.error {
+            border-color: #ff0000;
+            color: #ff4444;
+        }
+
+        .output-box.success {
+            border-color: #00ff41;
+        }
+
+        /* Terminal Log */
+        .terminal {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 150px;
+            background: rgba(0, 10, 0, 0.95);
+            border-top: 2px solid #00ff41;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 11px;
+            z-index: 10;
+        }
+
+        .terminal-line {
+            margin: 2px 0;
+        }
+
+        .terminal-line.info { color: #00ff41; }
+        .terminal-line.warn { color: #ffaa00; }
+        .terminal-line.error { color: #ff4444; }
+        .terminal-line.success { color: #00ffff; }
+
+        /* Status Indicator */
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-online { background: #00ff41; box-shadow: 0 0 5px #00ff41; }
+        .status-offline { background: #ff0000; }
+        .status-loading { background: #ffaa00; animation: blink 1s infinite; }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Close Button */
+        .close-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #330000;
+            border: 1px solid #ff0000;
+            color: #ff4444;
+            width: 20px;
+            height: 20px;
+            line-height: 18px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .close-btn:hover {
+            background: #ff0000;
+            color: #fff;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #001100;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #005500;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ff41;
+        }
+
+        /* Loading Animation */
+        .loader {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #00ff41;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 5px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Copy Button */
+        .copy-btn {
+            float: right;
+            background: #002200;
+            border: 1px solid #00aa33;
+            color: #00aa33;
+            padding: 2px 8px;
+            font-size: 10px;
+            cursor: pointer;
+        }
+
+        .copy-btn:hover {
+            background: #00aa33;
+            color: #000;
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <canvas id="matrix-canvas"></canvas>
+
+    <div class="main-container">
+        <div class="title-bar">░░░░░██╗██╗░░░██╗██╗░░░░░███████╗██████╗░
+░░░░░██║██║░░░██║██║░░░░░██╔════╝██╔══██╗
+░░░░░██║██║░░░██║██║░░░░░█████╗░░██████╔╝
+██╗░░██║██║░░░██║██║░░░░░██╔══╝░░██╔══██╗
+╚█████╔╝╚██████╔╝███████╗███████╗██║░░██║
+░╚════╝░░╚═════╝░╚══════╝╚══════╝╚═╝░░╚═╝</div>
+        <div class="subtitle">Created by juleisknown | Advanced IP & Information Gathering Suite</div>
+
+        <div class="tools-grid">
+            <!-- PANEL 1: IP Logger & Info -->
+            <div class="tool-panel" id="panel-ip">
+                <button class="close-btn" onclick="minimizePanel('panel-ip')">_</button>
+                <h3>IP LOGGER & INFO</h3>
+                <input type="text" id="ip-input" placeholder="Enter IP Address (or leave blank for yours)">
+                <button onclick="lookupIP()">Lookup IP</button>
+                <button onclick="getMyIP()">Get My IP</button>
+                <div class="output-box" id="ip-output">Waiting for input...</div>
+            </div>
+
+            <!-- PANEL 2: Browser Fingerprint -->
+            <div class="tool-panel" id="panel-finger">
+                <button class="close-btn" onclick="minimizePanel('panel-finger')">_</button>
+                <h3>BROWSER FINGERPRINT</h3>
+                <button onclick="getFingerprint()">Scan Browser</button>
+                <button onclick="getGeolocation()">Get GPS Location</button>
+                <div class="output-box" id="finger-output">Click scan to gather browser data...</div>
+            </div>
+
+            <!-- PANEL 3: Cookie & Storage Logger -->
+            <div class="tool-panel" id="panel-cookie">
+                <button class="close-btn" onclick="minimizePanel('panel-cookie')">_</button>
+                <h3>COOKIE & STORAGE LOGGER</h3>
+                <button onclick="logCookies()">Log Cookies</button>
+                <button onclick="logLocalStorage()">Log LocalStorage</button>
+                <button onclick="logSessionStorage()">Log SessionStorage</button>
+                <div class="output-box" id="cookie-output">Ready to scan...</div>
+            </div>
+
+            <!-- PANEL 4: Discord Token Finder -->
+            <div class="tool-panel" id="panel-discord">
+                <button class="close-btn" onclick="minimizePanel('panel-discord')">_</button>
+                <h3>DISCORD TOKEN SCANNER</h3>
+                <button onclick="scanDiscordToken()">Scan for Token</button>
+                <button onclick="scanLocalStorageDeep()">Deep Scan Storage</button>
+                <div class="output-box" id="discord-output">Scanning requires Discord login...</div>
+            </div>
+
+            <!-- PANEL 5: Network Scanner -->
+            <div class="tool-panel" id="panel-network">
+                <button class="close-btn" onclick="minimizePanel('panel-network')">_</button>
+                <h3>NETWORK SCANNER</h3>
+                <button onclick="checkConnection()">Check Connection</button>
+                <button onclick="getNetworkInfo()">Network Info</button>
+                <button onclick="pingTest()">Latency Test</button>
+                <div class="output-box" id="network-output">Network tools ready...</div>
+            </div>
+
+            <!-- PANEL 6: System Info -->
+            <div class="tool-panel" id="panel-system">
+                <button class="close-btn" onclick="minimizePanel('panel-system')">_</button>
+                <h3>SYSTEM INFORMATION</h3>
+                <button onclick="getSystemInfo()">Get System Info</button>
+                <button onclick="getScreenInfo()">Screen Details</button>
+                <button onclick="getBatteryInfo()">Battery Status</button>
+                <div class="output-box" id="system-output">System scan ready...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Terminal Log -->
+    <div class="terminal" id="terminal">
+        <div class="terminal-line info">[SYSTEM] IJule initialized...</div>
+        <div class="terminal-line info">[SYSTEM] All modules loaded successfully</div>
+        <div class="terminal-line warn">[WARNING] Some features limited by browser security (CORS, HTTPS)</div>
+    </div>
+
+    <script>
+        // ===== MATRIX RAIN BACKGROUND =====
+        const canvas = document.getElementById('matrix-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#00ff41';
+            ctx.font = fontSize + 'px monospace';
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 50);
+
+        // ===== TERMINAL LOGGER =====
+        function log(msg, type = 'info') {
+            const term = document.getElementById('terminal');
+            const line = document.createElement('div');
+            line.className = `terminal-line ${type}`;
+            line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            term.appendChild(line);
+            term.scrollTop = term.scrollHeight;
+        }
+
+        // ===== PANEL CONTROLS =====
+        function minimizePanel(id) {
+            const panel = document.getElementById(id);
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            log(`Panel ${id} toggled`);
+        }
+
+        // ===== IP LOOKUP (Multi-API Fallback) =====
+        async function lookupIP(ip = '') {
+            const output = document.getElementById('ip-output');
+            output.innerHTML = '<span class="status-loading"></span> Scanning...';
+            output.className = 'output-box';
+
+            const targetIP = ip || document.getElementById('ip-input').value.trim();
+
+            const apis = [
+                { url: `https://ipapi.co/${targetIP || 'json'}/json/`, name: 'ipapi' },
+                { url: `https://ipwho.is/${targetIP || ''}`, name: 'ipwhois' },
+                { url: `https://api.ipregistry.co/${targetIP || ''}?key=tryout`, name: 'ipregistry' }
+            ];
+
+            for (let api of apis) {
+                try {
+                    log(`Trying ${api.name}...`, 'info');
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 5000);
+
+                    const res = await fetch(api.url, { signal: controller.signal });
+                    clearTimeout(timeout);
+
+                    if (!res.ok) continue;
+
+                    const data = await res.json();
+                    let result = '';
+
+                    if (data.ip || data.query) {
+                        result = `╔══════════════════════════════════════╗\n`;
+                        result += `║     IP INTELLIGENCE REPORT           ║\n`;
+                        result += `╠══════════════════════════════════════╣\n`;
+                        result += ` IP: ${data.ip || data.query || 'N/A'}\n`;
+                        result += ` Type: ${data.type || 'Unknown'}\n`;
+                        result += ` Country: ${data.country_name || data.country || 'N/A'} (${data.country_code || ''})\n`;
+                        result += ` Region: ${data.region || data.region_code || 'N/A'}\n`;
+                        result += ` City: ${data.city || 'N/A'}\n`;
+                        result += ` ZIP: ${data.postal || data.zip || 'N/A'}\n`;
+                        result += ` Latitude: ${data.latitude || data.lat || 'N/A'}\n`;
+                        result += ` Longitude: ${data.longitude || data.lon || 'N/A'}\n`;
+                        result += ` ISP: ${data.org || data.isp || data.connection?.isp || 'N/A'}\n`;
+                        result += ` ASN: ${data.asn || data.as || 'N/A'}\n`;
+                        result += ` Timezone: ${data.timezone || 'N/A'}\n`;
+                        result += ` Currency: ${data.currency || data.currency_name || 'N/A'}\n`;
+                        result += ` Threat: ${data.threat?.tor ? 'TOR DETECTED' : 'None'}\n`;
+                        result += `╚══════════════════════════════════════╝`;
+
+                        output.textContent = result;
+                        output.className = 'output-box success';
+                        log(`IP lookup successful via ${api.name}`, 'success');
+                        return;
+                    }
+                } catch (e) {
+                    log(`${api.name} failed: ${e.message}`, 'warn');
+                    continue;
+                }
+            }
+
+            output.innerHTML = `❌ All APIs blocked or rate-limited (CORS/HTTPS policy)\n\n` +
+                `📌 LOCAL DETECTION:\n` +
+                `User Agent: ${navigator.userAgent.substring(0, 50)}...\n` +
+                `Language: ${navigator.language}\n` +
+                `Platform: ${navigator.platform}\n` +
+                `Online: ${navigator.onLine}\n\n` +
+                `💡 Try: Use a CORS proxy or run from HTTP (not HTTPS)`;
+            output.className = 'output-box error';
+            log('All IP APIs failed - security restrictions', 'error');
+        }
+
+        async function getMyIP() {
+            try {
+                const res = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+                const data = await res.json();
+                document.getElementById('ip-input').value = data.ip;
+                log(`Your IP detected: ${data.ip}`, 'success');
+                lookupIP(data.ip);
+            } catch (e) {
+                log('Could not detect your IP directly', 'error');
+                lookupIP('');
+            }
+        }
+
+        // ===== BROWSER FINGERPRINT =====
+        function getFingerprint() {
+            const output = document.getElementById('finger-output');
+            log('Scanning browser fingerprint...', 'info');
+
+            const fingerprint = {
+                userAgent: navigator.userAgent,
+                language: navigator.language,
+                languages: navigator.languages,
+                platform: navigator.platform,
+                cookieEnabled: navigator.cookieEnabled,
+                onLine: navigator.onLine,
+                hardwareConcurrency: navigator.hardwareConcurrency || 'unknown',
+                deviceMemory: navigator.deviceMemory || 'unknown',
+                maxTouchPoints: navigator.maxTouchPoints,
+                pdfViewerEnabled: navigator.pdfViewerEnabled,
+                webdriver: navigator.webdriver,
+                doNotTrack: navigator.doNotTrack,
+                vendor: navigator.vendor,
+                product: navigator.product,
+                productSub: navigator.productSub,
+                oscpu: navigator.oscpu || 'N/A',
+                buildID: navigator.buildID || 'N/A',
+                plugins: Array.from(navigator.plugins).map(p => p.name),
+                mimeTypes: Array.from(navigator.mimeTypes).map(m => m.type),
+                screen: {
+                    width: screen.width,
+                    height: screen.height,
+                    availWidth: screen.availWidth,
+                    availHeight: screen.availHeight,
+                    colorDepth: screen.colorDepth,
+                    pixelDepth: screen.pixelDepth
+                }
+            };
+
+            const c = document.createElement('canvas');
+            const x = c.getContext('2d');
+            x.textBaseline = 'top';
+            x.font = '14px Arial';
+            x.fillText('IJuleFingerprint v11', 2, 2);
+            const canvasHash = c.toDataURL().slice(-50);
+
+            const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+            let webglInfo = 'Not available';
+            if (gl) {
+                const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+                webglInfo = {
+                    vendor: debugInfo ? gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) : 'unknown',
+                    renderer: debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : 'unknown'
+                };
+            }
+
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     BROWSER FINGERPRINT SCAN         ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+            result += ` User Agent: ${fingerprint.userAgent.substring(0, 40)}...\n`;
+            result += ` Platform: ${fingerprint.platform}\n`;
+            result += ` Language: ${fingerprint.language}\n`;
+            result += ` CPU Cores: ${fingerprint.hardwareConcurrency}\n`;
+            result += ` RAM: ${fingerprint.deviceMemory}GB\n`;
+            result += ` Touch Points: ${fingerprint.maxTouchPoints}\n`;
+            result += ` WebDriver: ${fingerprint.webdriver ? 'YES (BOT DETECTED)' : 'No'}\n`;
+            result += ` Canvas Hash: ${canvasHash}\n`;
+            result += ` WebGL Vendor: ${webglInfo.vendor || 'N/A'}\n`;
+            result += ` WebGL Renderer: ${webglInfo.renderer || 'N/A'}\n`;
+            result += ` Plugins: ${fingerprint.plugins.length}\n`;
+            result += ` Cookies Enabled: ${fingerprint.cookieEnabled}\n`;
+            result += `╚══════════════════════════════════════╝`;
+
+            output.textContent = result;
+            output.className = 'output-box success';
+            log('Fingerprint scan complete', 'success');
+        }
+
+        function getGeolocation() {
+            const output = document.getElementById('finger-output');
+            if (!navigator.geolocation) {
+                output.innerHTML = '❌ Geolocation not supported';
+                output.className = 'output-box error';
+                return;
+            }
+
+            log('Requesting GPS location...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const result = `╔══════════════════════════════════════╗\n`;
+                    result += `║     GPS LOCATION DATA                ║\n`;
+                    result += `╠══════════════════════════════════════╣\n`;
+                    result += ` Latitude: ${pos.coords.latitude}\n`;
+                    result += ` Longitude: ${pos.coords.longitude}\n`;
+                    result += ` Accuracy: ${pos.coords.accuracy}m\n`;
+                    result += ` Altitude: ${pos.coords.altitude || 'N/A'}\n`;
+                    result += ` Speed: ${pos.coords.speed || 'N/A'}\n`;
+                    result += ` Heading: ${pos.coords.heading || 'N/A'}\n`;
+                    result += ` Timestamp: ${new Date(pos.timestamp).toISOString()}\n`;
+                    result += `╚══════════════════════════════════════╝\n`;
+                    result += ` Maps: https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+
+                    output.textContent = result;
+                    output.className = 'output-box success';
+                    log('GPS location obtained', 'success');
+                },
+                (err) => {
+                    output.innerHTML = `❌ GPS Error: ${err.message}\nPermission denied or unavailable`;
+                    output.className = 'output-box error';
+                    log(`GPS failed: ${err.message}`, 'error');
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        // ===== COOKIE & STORAGE LOGGER =====
+        function logCookies() {
+            const output = document.getElementById('cookie-output');
+            log('Scanning cookies...', 'info');
+
+            try {
+                const cookies = document.cookie;
+                if (!cookies) {
+                    output.innerHTML = '⚠️ No cookies accessible\n(HTTPS + SameSite=Lax blocks most cookies)';
+                    output.className = 'output-box error';
+                    log('No accessible cookies', 'warn');
+                    return;
+                }
+
+                const cookieList = cookies.split(';').map(c => c.trim());
+                let result = `╔══════════════════════════════════════╗\n`;
+                result += `║     COOKIE LOGGER                    ║\n`;
+                result += `╠══════════════════════════════════════╣\n`;
+                result += ` Total: ${cookieList.length} cookies\n\n`;
+
+                cookieList.forEach((c, i) => {
+                    const [name, ...val] = c.split('=');
+                    result += ` [${i + 1}] ${name.substring(0, 20)} = ${val.join('=').substring(0, 30)}...\n`;
+                });
+
+                result += `╚══════════════════════════════════════╝`;
+                output.textContent = result;
+                output.className = 'output-box success';
+                log(`Found ${cookieList.length} cookies`, 'success');
+            } catch (e) {
+                output.innerHTML = `❌ Cookie access blocked: ${e.message}`;
+                output.className = 'output-box error';
+                log('Cookie access failed', 'error');
+            }
+        }
+
+        function logLocalStorage() {
+            const output = document.getElementById('cookie-output');
+            log('Scanning localStorage...', 'info');
+
+            try {
+                const items = Object.keys(localStorage);
+                let result = `╔══════════════════════════════════════╗\n`;
+                result += `║     LOCALSTORAGE LOGGER              ║\n`;
+                result += `╠══════════════════════════════════════╣\n`;
+                result += ` Total Keys: ${items.length}\n\n`;
+
+                items.forEach((key, i) => {
+                    const val = localStorage.getItem(key);
+                    const preview = val ? val.substring(0, 40) : 'null';
+                    result += ` [${i + 1}] ${key.substring(0, 25)} = ${preview}...\n`;
+                });
+
+                result += `╚══════════════════════════════════════╝`;
+                output.textContent = result;
+                output.className = 'output-box success';
+                log(`Found ${items.length} localStorage items`, 'success');
+            } catch (e) {
+                output.innerHTML = `❌ localStorage blocked: ${e.message}`;
+                output.className = 'output-box error';
+            }
+        }
+
+        function logSessionStorage() {
+            const output = document.getElementById('cookie-output');
+            try {
+                const items = Object.keys(sessionStorage);
+                let result = `╔══════════════════════════════════════╗\n`;
+                result += `║     SESSIONSTORAGE LOGGER            ║\n`;
+                result += `╠══════════════════════════════════════╣\n`;
+                result += ` Total Keys: ${items.length}\n\n`;
+
+                items.forEach((key, i) => {
+                    const val = sessionStorage.getItem(key);
+                    result += ` [${i + 1}] ${key.substring(0, 25)} = ${val ? val.substring(0, 40) : 'null'}...\n`;
+                });
+
+                result += `╚══════════════════════════════════════╝`;
+                output.textContent = result;
+                output.className = 'output-box success';
+            } catch (e) {
+                output.innerHTML = `❌ sessionStorage blocked: ${e.message}`;
+                output.className = 'output-box error';
+            }
+        }
+
+        // ===== DISCORD TOKEN SCANNER =====
+        function scanDiscordToken() {
+            const output = document.getElementById('discord-output');
+            log('Scanning for Discord tokens...', 'info');
+
+            const tokenPattern = /[MN][A-Za-z\d]{23}\.[\w-]{6}\.[\w-]{27}/g;
+            const tokenPattern2 = /mfa\.[\w-]{84}/g;
+
+            let found = [];
+            let sources = [];
+
+            try {
+                Object.keys(localStorage).forEach(key => {
+                    const val = localStorage.getItem(key);
+                    if (val) {
+                        const matches = val.match(tokenPattern) || val.match(tokenPattern2);
+                        if (matches) {
+                            found.push(...matches);
+                            sources.push(`localStorage.${key}`);
+                        }
+                    }
+                });
+            } catch (e) {}
+
+            try {
+                Object.keys(sessionStorage).forEach(key => {
+                    const val = sessionStorage.getItem(key);
+                    if (val) {
+                        const matches = val.match(tokenPattern) || val.match(tokenPattern2);
+                        if (matches) {
+                            found.push(...matches);
+                            sources.push(`sessionStorage.${key}`);
+                        }
+                    }
+                });
+            } catch (e) {}
+
+            try {
+                const cookieMatches = document.cookie.match(tokenPattern) || document.cookie.match(tokenPattern2);
+                if (cookieMatches) {
+                    found.push(...cookieMatches);
+                    sources.push('cookies');
+                }
+            } catch (e) {}
+
+            try {
+                for (let key in window) {
+                    try {
+                        const val = window[key];
+                        if (typeof val === 'string') {
+                            const matches = val.match(tokenPattern) || val.match(tokenPattern2);
+                            if (matches) {
+                                found.push(...matches);
+                                sources.push(`window.${key}`);
+                            }
+                        }
+                    } catch (e) {}
+                }
+            } catch (e) {}
+
+            try {
+                const webpack = window.webpackChunkdiscord_app;
+                if (webpack) {
+                    sources.push('webpackChunkdiscord_app detected');
+                }
+            } catch (e) {}
+
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     DISCORD TOKEN SCANNER            ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+
+            if (found.length > 0) {
+                result += ` ⚠️ TOKENS FOUND: ${found.length}\n\n`;
+                found.forEach((t, i) => {
+                    result += ` [${i + 1}] ${t.substring(0, 20)}...${t.slice(-10)}\n`;
+                    result += `     Source: ${sources[i] || 'unknown'}\n`;
+                });
+                output.className = 'output-box success';
+                log(`Found ${found.length} potential tokens!`, 'success');
+            } else {
+                result += ` ❌ No tokens found\n\n`;
+                result += ` Possible reasons:\n`;
+                result += ` • Discord not logged in on this domain\n`;
+                result += ` • Token stored in secure httpOnly cookie\n`;
+                result += ` • Token encrypted in memory\n`;
+                result += ` • Must run on discord.com domain\n\n`;
+                result += ` 💡 Try: Open Discord in another tab first`;
+                output.className = 'output-box error';
+                log('No Discord tokens found', 'warn');
+            }
+
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+        }
+
+        function scanLocalStorageDeep() {
+            const output = document.getElementById('discord-output');
+            log('Deep scanning all storage...', 'info');
+
+            let allData = {};
+            try {
+                Object.keys(localStorage).forEach(k => allData[`ls_${k}`] = localStorage.getItem(k));
+                Object.keys(sessionStorage).forEach(k => allData[`ss_${k}`] = sessionStorage.getItem(k));
+            } catch (e) {}
+
+            const discordKeys = Object.keys(allData).filter(k =>
+                k.includes('token') || k.includes('discord') || k.includes('auth') ||
+                k.includes('session') || k.includes('user')
+            );
+
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     DEEP STORAGE SCAN                ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+            result += ` Total items: ${Object.keys(allData).length}\n`;
+            result += ` Discord-related: ${discordKeys.length}\n\n`;
+
+            discordKeys.forEach(k => {
+                const val = allData[k];
+                result += ` 🔑 ${k.substring(0, 30)}\n`;
+                result += `    ${val ? val.substring(0, 50) + '...' : 'null'}\n\n`;
+            });
+
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+            output.className = discordKeys.length > 0 ? 'output-box success' : 'output-box';
+        }
+
+        // ===== NETWORK SCANNER =====
+        function checkConnection() {
+            const output = document.getElementById('network-output');
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     CONNECTION STATUS                ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+            result += ` Online: ${navigator.onLine ? '✅ YES' : '❌ NO'}\n`;
+
+            if (conn) {
+                result += ` Type: ${conn.effectiveType || 'unknown'}\n`;
+                result += ` Downlink: ${conn.downlink || 'unknown'} Mbps\n`;
+                result += ` RTT: ${conn.rtt || 'unknown'} ms\n`;
+                result += ` Save Data: ${conn.saveData ? 'ON' : 'OFF'}\n`;
+            }
+
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+            output.className = 'output-box success';
+        }
+
+        function getNetworkInfo() {
+            const output = document.getElementById('network-output');
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     NETWORK INFORMATION              ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+            result += ` Protocol: ${window.location.protocol}\n`;
+            result += ` Host: ${window.location.host}\n`;
+            result += ` Hostname: ${window.location.hostname}\n`;
+            result += ` Port: ${window.location.port || 'default'}\n`;
+            result += ` Href: ${window.location.href.substring(0, 50)}...\n`;
+            result += ` Referrer: ${document.referrer || 'Direct/None'}\n`;
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+            output.className = 'output-box success';
+        }
+
+        async function pingTest() {
+            const output = document.getElementById('network-output');
+            output.innerHTML = '<span class="loader"></span> Testing latency...';
+
+            const tests = [
+                { name: 'Google', url: 'https://www.google.com/favicon.ico' },
+                { name: 'Cloudflare', url: 'https://1.1.1.1/favicon.ico' }
+            ];
+
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     LATENCY TEST                     ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+
+            for (let test of tests) {
+                const start = performance.now();
+                try {
+                    await fetch(test.url, { mode: 'no-cors', cache: 'no-store' });
+                    const ms = Math.round(performance.now() - start);
+                    result += ` ${test.name}: ${ms}ms ${ms < 100 ? '⚡' : ms < 300 ? '✓' : '⚠️'}\n`;
+                } catch (e) {
+                    result += ` ${test.name}: Failed (CORS/Blocked)\n`;
+                }
+            }
+
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+            output.className = 'output-box success';
+        }
+
+        // ===== SYSTEM INFO =====
+        function getSystemInfo() {
+            const output = document.getElementById('system-output');
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     SYSTEM INFORMATION               ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+            result += ` User Agent: ${navigator.userAgent.substring(0, 40)}...\n`;
+            result += ` App Version: ${navigator.appVersion.substring(0, 40)}...\n`;
+            result += ` App Name: ${navigator.appName}\n`;
+            result += ` App CodeName: ${navigator.appCodeName}\n`;
+            result += ` Product: ${navigator.product}\n`;
+            result += ` Vendor: ${navigator.vendor}\n`;
+            result += ` Platform: ${navigator.platform}\n`;
+            result += ` CPU Class: ${navigator.cpuClass || 'N/A'}\n`;
+            result += ` OSCPU: ${navigator.oscpu || 'N/A'}\n`;
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+            output.className = 'output-box success';
+        }
+
+        function getScreenInfo() {
+            const output = document.getElementById('system-output');
+            let result = `╔══════════════════════════════════════╗\n`;
+            result += `║     SCREEN INFORMATION               ║\n`;
+            result += `╠══════════════════════════════════════╣\n`;
+            result += ` Resolution: ${screen.width}x${screen.height}\n`;
+            result += ` Available: ${screen.availWidth}x${screen.availHeight}\n`;
+            result += ` Color Depth: ${screen.colorDepth}-bit\n`;
+            result += ` Pixel Depth: ${screen.pixelDepth}-bit\n`;
+            result += ` Device Pixel Ratio: ${window.devicePixelRatio}\n`;
+            result += ` Orientation: ${screen.orientation ? screen.orientation.type : 'N/A'}\n`;
+            result += ` Angle: ${screen.orientation ? screen.orientation.angle : 'N/A'}°\n`;
+            result += ` Inner Window: ${window.innerWidth}x${window.innerHeight}\n`;
+            result += ` Outer Window: ${window.outerWidth}x${window.outerHeight}\n`;
+            result += `╚══════════════════════════════════════╝`;
+            output.textContent = result;
+            output.className = 'output-box success';
+        }
+
+        async function getBatteryInfo() {
+            const output = document.getElementById('system-output');
+            log('Requesting battery info...', 'info');
+
+            try {
+                if ('getBattery' in navigator) {
+                    const battery = await navigator.getBattery();
+                    let result = `╔══════════════════════════════════════╗\n`;
+                    result += `║     BATTERY STATUS                   ║\n`;
+                    result += `╠══════════════════════════════════════╣\n`;
+                    result += ` Level: ${Math.round(battery.level * 100)}%\n`;
+                    result += ` Charging: ${battery.charging ? '⚡ YES' : '❌ NO'}\n`;
+                    result += ` Time to full: ${battery.chargingTime === Infinity ? 'N/A' : battery.chargingTime + 's'}\n`;
+                    result += ` Time to empty: ${battery.dischargingTime === Infinity ? 'N/A' : battery.dischargingTime + 's'}\n`;
+                    result += `╚══════════════════════════════════════╝`;
+                    output.textContent = result;
+                    output.className = 'output-box success';
+
+                    battery.addEventListener('levelchange', () => log(`Battery: ${Math.round(battery.level * 100)}%`));
+                } else {
+                    output.innerHTML = '❌ Battery API not supported';
+                    output.className = 'output-box error';
+                }
+            } catch (e) {
+                output.innerHTML = `❌ Battery access denied: ${e.message}`;
+                output.className = 'output-box error';
+            }
+        }
+
+        // ===== INITIALIZATION =====
+        window.addEventListener('load', () => {
+            log('IJule loaded', 'success');
+            log('Note: Modern browsers block cross-origin requests', 'warn');
+            log('For full functionality, use with appropriate permissions', 'info');
+
+            setTimeout(() => {
+                getMyIP().catch(() => {});
+            }, 1000);
+        });
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
